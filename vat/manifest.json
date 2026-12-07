@@ -1,0 +1,2 @@
+{ "name": "حاسبة ضريبة القيمة المضافة", "short_name": "الضريبة", "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#f6f7f5", "theme_color": "#0b6b45", "lang": "ar", "dir": "rtl",
+  "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }] }

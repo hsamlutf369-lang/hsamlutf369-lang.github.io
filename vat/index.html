@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>حاسبة ضريبة القيمة المضافة</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0b6b45">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: an accountant's working paper, calm and exact
+   IDEA: the quarterly VAT return worksheet, filled from the ledger statements
+   PICTURE: four quarter cards with the amount due, then the return lines and the checks
+   COLOUR and TYPE: white paper, deep green ink (ZATCA-ish, money), one amber for warnings; Plex Arabic, tabular figures
+   LAYOUT: uploads first (a checklist), results below; one column on phones */
+:root{color-scheme:light dark;--bg:light-dark(#f6f7f5,#101412);--card:light-dark(#fff,#171c19);--ink:light-dark(#14211b,#e8efe9);--mute:light-dark(#5f6b65,#9aa7a0);
+  --line:light-dark(#e2e6e3,#27302b);--g:light-dark(#0b6b45,#4cc38a);--gs:light-dark(#e7f3ec,#183126);--warn:light-dark(#9a5b00,#f0b34a);--ws:light-dark(#fff4e0,#33270f);--red:light-dark(#b42318,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15.5px/1.6 "IBM Plex Sans Arabic",system-ui,sans-serif;overflow-x:clip}
+.num{font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate;white-space:nowrap}
+.wrap{max-width:1100px;margin:0 auto;padding:20px max(4vw,14px) 40px}
+h1{font-size:clamp(24px,4vw,34px);line-height:1.15;margin:4px 0 6px}
+.lead{color:var(--mute);margin:0 0 18px;max-width:70ch}
+h2{font-size:19px;margin:26px 0 10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px}
+.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;align-items:start}
+.slot{padding:12px 14px;display:grid;gap:6px;position:relative;align-content:start}
+.slot b{font-size:15px}
+.slot small{color:var(--mute);font-size:12.5px}
+.slot .st{font-size:13px;color:var(--mute)}
+.slot.ok{border-color:var(--g);background:var(--gs)}
+.slot.ok .st{color:var(--g)}
+.slot.err .st{color:var(--red)}
+.slot label.pick{display:inline-flex;align-items:center;justify-content:center;height:40px;border-radius:10px;border:1.5px dashed var(--line);cursor:pointer;font-weight:600;color:var(--g)}
+.slot.ok label.pick{border-style:solid;border-color:var(--g)}
+.slot input{display:none}
+.slot .x{border:0;background:none;color:var(--mute);font-size:18px;cursor:pointer;width:30px;height:30px;flex:none}
+.tag{font-size:11.5px;font-weight:600;padding:1px 8px;border-radius:999px;background:var(--line);color:var(--mute);vertical-align:middle}
+.tag.req{background:var(--g);color:#fff}
+.files{display:grid;gap:4px}
+.acts{display:flex;gap:8px}.acts .pick{flex:1}
+.nob,.undo{height:40px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:600 14px inherit;font-family:inherit;padding:0 12px;cursor:pointer}
+.undo{height:30px;font-size:12.5px;padding:0 10px}
+.part{margin-top:18px;padding:12px 16px;background:var(--ws);border-color:transparent}
+.part b{color:var(--warn)}.part p{margin:4px 0;font-size:14px}
+.f{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px;color:var(--g)}
+.f span{flex:1 1 0}
+.f select{flex:1 1 100%;order:3}
+.f.bad{color:var(--red)}
+.f select{height:32px;font-size:12.5px}
+.opts{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;align-items:center}
+.opts label{display:flex;gap:6px;align-items:center;font-size:14px}
+select{height:38px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;padding:0 8px}
+.btn{height:42px;border-radius:12px;border:0;background:var(--g);color:#fff;font:600 15px inherit;font-family:inherit;padding:0 16px;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--g);border:1.5px solid var(--g)}
+.btn:disabled{opacity:.4}
+.qs{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.q{padding:14px}
+.q .t{color:var(--mute);font-size:13.5px}
+.q .due{font-size:clamp(24px,3.4vw,30px);font-weight:700;margin:2px 0}
+.q .due.ref{color:var(--g)}
+.q .m{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
+.q.year{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.q.year .t,.q.year .m{color:inherit;opacity:.8}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0 8px}
+.tabs button{height:38px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 14px inherit;font-family:inherit;cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--g);border-color:var(--g);color:#fff}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:start;vertical-align:top}
+th{color:var(--mute);font-weight:600;font-size:13px;white-space:nowrap}
+td.n,th.n{text-align:left}
+tr.sec td{background:var(--gs);font-weight:700}
+tr.tot td{font-weight:700;border-top:2px solid var(--ink)}
+.warns{display:grid;gap:8px}
+.w{padding:10px 14px;border-color:transparent;background:var(--ws)}
+.w summary{cursor:pointer;font-weight:600;color:var(--warn);list-style:none}
+.w summary::-webkit-details-marker{display:none}
+.w p{margin:6px 0;font-size:13.5px}
+.w table{font-size:12.5px}
+.empty{color:var(--mute);padding:20px;text-align:center}
+.note{font-size:13px;color:var(--mute);margin-top:10px}
+.foot{text-align:center;color:var(--mute);font-size:12.5px;margin-top:30px}
+.foot b{color:var(--ink)}
+.busy{position:fixed;inset:0;background:rgb(0 0 0/.35);display:grid;place-items:center;z-index:9}
+.busy div{background:var(--card);padding:18px 24px;border-radius:14px;font-weight:600}
+.busy[hidden]{display:none}
+@media(max-width:600px){.slot label.pick{height:44px}th,td{padding:7px 6px}}
+.exp{margin-top:22px;padding:14px;display:grid;gap:10px}
+.exp input{height:42px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;padding:0 12px;width:100%}
+.exp .row{display:flex;flex-wrap:wrap;gap:8px}.exp .row .btn{flex:1 1 140px}
+#report{display:none}
+@media print{
+  @page{size:A4;margin:14mm}
+  :root{color-scheme:light}
+  body{background:#fff;color:#000;font-size:11pt}
+  .wrap,.busy{display:none!important}
+  #report{display:block}
+  #report h1{font-size:18pt;margin:0 0 2pt}#report h2{font-size:13pt;margin:14pt 0 6pt;break-after:avoid}
+  #report .meta{color:#444;font-size:10pt;margin:0 0 10pt}
+  #report table{width:100%;border-collapse:collapse;font-size:10pt;break-inside:avoid}
+  #report th,#report td{border:1px solid #bbb;padding:4pt 6pt;text-align:right}
+  #report th{background:#e7f3ec}
+  #report td.n{text-align:left;font-variant-numeric:tabular-nums;direction:ltr}
+  #report tr.tot td{font-weight:700;background:#f3f6f4}
+  #report .prep{margin-top:22pt;font-size:12pt;font-weight:700;text-align:right;break-inside:avoid}
+  #report .foot{margin-top:6pt;font-size:9pt;color:#555;text-align:center}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>حاسبة ضريبة القيمة المضافة الربع سنوية</h1>
+  <p class="lead">ارفع كشوفات النظام المحاسبي (Excel أو PDF)، فيحسب ضريبة المخرجات والمدخلات وصافي الضريبة لكل ربع، ويطابقها مع حساب الضريبة، وينبّهك على الحركات المشكوك فيها. الملفات تُقرأ داخل جهازك ولا تُرفع لأي جهة.</p>
+
+  <div class="slots" id="slots"></div>
+  <div class="opts card" style="padding:10px 14px">
+    <label>السنة <select id="year"></select></label>
+    <label>الخصم المكتسب <select id="tEarned"><option value="none">لا يغيّر الضريبة</option><option value="ex">عليه ضريبة 15% (المبلغ قبل الضريبة)</option><option value="in">المبلغ شامل الضريبة</option></select></label>
+    <label>الخصم المسموح به <select id="tAllowed"><option value="none">لا يغيّر الضريبة</option><option value="ex">عليه ضريبة 15% (المبلغ قبل الضريبة)</option><option value="in">المبلغ شامل الضريبة</option></select></label>
+  </div>
+  <p class="note">الخصم يغيّر الضريبة فقط إذا صدر به إشعار دائن أو مدين يبيّن الضريبة. الخصم النقدي على السداد بدون إشعار لا يغيّرها.</p>
+
+  <div id="out"></div>
+  <div class="foot">تصميم وتطوير <b>حسام</b> · أداة مساعدة للتحضير والمطابقة، والإقرار النهائي يراجعه المحاسب قبل التقديم.</div>
+</div>
+<div class="busy" id="busy" hidden><div>جاري قراءة الملف…</div></div>
+<div id="report"></div>
+
+<script src="jszip.min.js"></script>
+<script type="module">
+import * as pdfjsLib from './pdf.min.js';
+pdfjsLib.GlobalWorkerOptions.workerSrc = './pdf.worker.min.js';
+window.__pdfjs = pdfjsLib;
+</script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const RATE = 0.15;
+const KINDS = [
+  { k: 'sales', n: 'كشف المبيعات', d: 'فواتير المبيعات بالمبلغ والضريبة', req: 1 },
+  { k: 'sret', n: 'مردود المبيعات', d: 'إشعارات المرتجع من العملاء', req: 1, nb: 'لا يوجد مردود مبيعات' },
+  { k: 'purch', n: 'كشف المشتريات', d: 'فواتير الموردين بالمبلغ والضريبة', req: 1 },
+  { k: 'pret', n: 'مردود المشتريات', d: 'المرتجعات للموردين', req: 1, nb: 'لا يوجد مردود مشتريات' },
+  { k: 'vat', n: 'كشف حساب ضريبة القيمة المضافة', d: 'ملف واحد أو أكثر: حساب المخرجات، حساب المدخلات، حساب التسوية', req: 1 },
+  { k: 'earned', n: 'الخصم المكتسب', d: 'كشف حساب الخصم المكتسب إن وُجد' },
+  { k: 'allowed', n: 'الخصم المسموح به', d: 'كشف حساب الخصم المسموح به إن وُجد' },
+];
+const data = {}; // k -> [{name, recs, cols, err, vt}] (several files per statement: months, quarters, or the VAT accounts)
+const none = {}; // statements the user marked as "none this period"
+const VT = { all: 'حساب واحد شامل', out: 'حساب ضريبة المخرجات', in: 'حساب ضريبة المدخلات', settle: 'حساب التسوية أو السداد' };
+const guessVT = (name, recs) => { const t = norm(name + ' ' + recs.slice(0, 30).map(r => r.desc || '').join(' ')); return has(t, 'مخرج') || has(t, 'مبيع') ? 'out' : has(t, 'مدخل') || has(t, 'مشتري') ? 'in' : has(t, 'تسوي') || has(t, 'سداد') || has(t, 'مستحق') ? 'settle' : 'all'; };
+const allFiles = () => Object.entries(data).flatMap(([k, L]) => L.map(f => ({ k, f })));
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = v => (Math.round((v || 0) * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const norm = s => String(s ?? '').normalize('NFKC').replace(/[ً-ٟـ‎‏‪-‮]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim();
+const has = (h, w) => h.includes(w) || h.includes([...w].reverse().join(''));
+
+/* ---------- column roles from header words ---------- */
+function role(h0) {
+  const h = norm(h0); if (!h) return null;
+  if (has(h, 'تاريخ')) return 'date';
+  if (has(h, 'رقم') && has(h, 'ضريب')) return 'vatno';
+  if (has(h, 'مدين')) return 'debit';
+  if (has(h, 'دائن')) return 'credit';
+  if (has(h, 'رصيد')) return 'balance';
+  if (has(h, 'تخفيض') || has(h, 'خصم')) return 'disc';
+  if (has(h, 'ضريب')) return 'tax';
+  if (has(h, 'اعباء')) return 'charges';
+  if (has(h, 'تحويل')) return 'rate';
+  if (has(h, 'محلي') || has(h, 'صافي') || has(h, 'اجمالي')) return 'total';
+  if (has(h, 'مبلغ') || has(h, 'قيمه')) return 'amount';
+  if (has(h, 'اسم') || has(h, 'مورد') || has(h, 'عميل')) return 'name';
+  if (has(h, 'رقم')) return 'no';
+  if (has(h, 'بيان') || has(h, 'وصف')) return 'desc';
+  return null;
+}
+function mapHeader(cells) {
+  const m = {}; let hits = 0;
+  cells.forEach((c, i) => { const r = role(c); if (!r) return; hits++; (m[r] = m[r] || []).push(i); });
+  return hits >= 3 && m.date && (m.tax || m.amount || m.total || m.debit || m.credit) ? m : null;
+}
+const toNum = v => { if (typeof v === 'number') return v; const s = String(v ?? '').replace(/[,\s٬]/g, '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace('٫', '.'); const x = parseFloat(s); return isFinite(x) ? x : null; };
+function toDate(v, serial) {
+  if (v == null || v === '') return null;
+  if (v instanceof Date) return v;
+  if (typeof v === 'number' || (serial && /^\d+(\.\d+)?$/.test(v))) { const n = +v; if (n > 20000 && n < 80000) return new Date(Date.UTC(1899, 11, 30) + Math.round(n) * 864e5); return null; }
+  const s = String(v).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+  let m = s.match(/(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})/); if (m) return new Date(Date.UTC(+m[3], +m[2] - 1, +m[1]));
+  m = s.match(/(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})/); if (m) return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  return null;
+}
+/* rows of cells -> records */
+function toRecords(grid, serialDates) {
+  let hi = -1, m = null;
+  for (let i = 0; i < Math.min(grid.length, 40); i++) { const mm = mapHeader(grid[i]); if (mm) { hi = i; m = mm; break; } }
+  if (!m) throw new Error('لم أجد صف العناوين (تاريخ، مبلغ، ضريبة…)');
+  const pick = (r, k, conv) => { for (const i of (m[k] || [])) { const v = conv(r[i]); if (v != null) return v; } return null; };
+  const recs = [];
+  for (let i = hi + 1; i < grid.length; i++) {
+    const r = grid[i]; const date = pick(r, 'date', v => toDate(v, serialDates)); if (!date) continue;
+    let amount = pick(r, 'amount', toNum), disc = pick(r, 'disc', toNum) || 0, tax = pick(r, 'tax', toNum), total = pick(r, 'total', toNum);
+    const debit = pick(r, 'debit', toNum), credit = pick(r, 'credit', toNum);
+    if (tax == null && amount != null && total != null) tax = total - (amount - disc);
+    if (amount == null && total != null && tax != null) amount = total - tax + disc;
+    if (amount == null && tax == null && debit == null && credit == null) continue;
+    recs.push({ date, amount: amount || 0, disc, tax: tax || 0, total: total || 0, debit: debit || 0, credit: credit || 0,
+      vatno: pick(r, 'vatno', v => (v == null || v === '' ? null : String(v).trim())), name: pick(r, 'name', v => (v ? String(v) : null)), no: pick(r, 'no', v => (v == null || v === '' ? null : String(v))), desc: pick(r, 'desc', v => (v ? String(v) : null)) });
+  }
+  return { recs, cols: Object.keys(m) };
+}
+
+/* ---------- readers ---------- */
+async function readXlsx(buf) {
+  const zip = await JSZip.loadAsync(buf), P = new DOMParser();
+  const xml = async p => { const f = zip.file(p); return f ? P.parseFromString(await f.async('string'), 'application/xml') : null; };
+  const ss = []; const sx = await xml('xl/sharedStrings.xml');
+  if (sx) for (const si of sx.getElementsByTagName('si')) ss.push([...si.getElementsByTagName('t')].map(t => t.textContent).join(''));
+  const wb = await xml('xl/workbook.xml'), rels = await xml('xl/_rels/workbook.xml.rels');
+  let path = 'xl/worksheets/sheet1.xml';
+  try { const id = wb.getElementsByTagName('sheet')[0].getAttribute('r:id'); for (const r of rels.getElementsByTagName('Relationship')) if (r.getAttribute('Id') === id) { const t = r.getAttribute('Target').replace(/^\//, ''); path = t.startsWith('xl/') ? t : 'xl/' + t; } } catch (e) {}
+  const sh = await xml(path); if (!sh) throw new Error('لم أجد ورقة بيانات داخل الملف');
+  const col = ref => { let n = 0; for (const ch of ref.replace(/\d+/g, '')) n = n * 26 + ch.charCodeAt(0) - 64; return n - 1; };
+  const grid = [];
+  for (const row of sh.getElementsByTagName('row')) {
+    const out = [];
+    for (const c of row.getElementsByTagName('c')) {
+      const t = c.getAttribute('t'), v = c.getElementsByTagName('v')[0]; let val = v ? v.textContent : null;
+      if (t === 's') val = ss[+val]; else if (t === 'inlineStr') val = [...c.getElementsByTagName('t')].map(x => x.textContent).join(''); else if (t !== 'str' && val != null && t !== 'b') val = +val;
+      out[col(c.getAttribute('r'))] = val;
+    }
+    grid.push(out);
+  }
+  return toRecords(grid, true);
+}
+function readCsv(text) {
+  const grid = text.replace(/^﻿/, '').split(/\r?\n/).map(l => { const o = []; let cur = '', q = false; for (const ch of l) { if (ch === '"') q = !q; else if ((ch === ',' || ch === ';' || ch === '\t') && !q) { o.push(cur); cur = ''; } else cur += ch; } o.push(cur); return o; });
+  return toRecords(grid, false);
+}
+async function readPdf(buf) {
+  for (let i = 0; i < 50 && !window.__pdfjs; i++) await new Promise(r => setTimeout(r, 100));
+  const pdf = await window.__pdfjs.getDocument({ data: buf }).promise;
+  let header = null; const grid = [];
+  for (let p = 1; p <= pdf.numPages; p++) {
+    const page = await pdf.getPage(p), tc = await page.getTextContent();
+    const items = tc.items.filter(it => it.str && it.str.trim()).map(it => ({ s: it.str.trim(), x: it.transform[4], y: it.transform[5], w: it.width || 0 }));
+    // lines by y
+    items.sort((a, b) => b.y - a.y || a.x - b.x);
+    const lines = []; for (const it of items) { const L = lines.find(l => Math.abs(l.y - it.y) < 3); if (L) L.items.push(it); else lines.push({ y: it.y, items: [it] }); }
+    lines.sort((a, b) => b.y - a.y);
+    // header: the line whose phrases name a date and money columns; phrases = items joined when close together
+    for (const L of lines) {
+      L.items.sort((a, b) => a.x - b.x);
+      const ph = []; for (const it of L.items) { const last = ph[ph.length - 1]; if (last && it.x - (last.x1) < 6 && !/^[\d.,\/]+$/.test(it.s)) { last.parts.push(it.s); last.x1 = it.x + it.w; } else ph.push({ parts: [it.s], x0: it.x, x1: it.x + it.w }); }
+      const named = ph.map(p => ({ ...p, text: p.parts.slice().reverse().join(' '), cx: (p.x0 + p.x1) / 2 }));
+      if (!header || p > 0) { const m = mapHeader(named.map(n => n.text).concat()); if (m && named.length >= 4 && named.filter(n => role(n.text)).length >= 4) { header = named.map(n => ({ cx: n.cx, x0: n.x0, x1: n.x1, text: n.text })); grid.push(header.map(h => h.text)); continue; } }
+      if (!header) continue;
+      // a data line: put each item in the column whose header is nearest (by centre)
+      const row = new Array(header.length).fill(null);
+      // each item to the column it lines up with best (centre, right or left edge); numbers never share a cell:
+      // pairs are taken nearest first, so a short number is not pulled into its neighbour's column
+      const pairs = [];
+      L.items.forEach((it, ii) => { const x0 = it.x, x1 = it.x + it.w, cx = (x0 + x1) / 2;
+        header.forEach((h, hi) => { const inside = cx >= h.x0 - 3 && cx <= h.x1 + 3; pairs.push([inside ? 0 : Math.min(Math.abs(cx - h.cx), Math.abs(x1 - h.x1), Math.abs(x0 - h.x0)), ii, hi]); }); });
+      pairs.sort((a, b) => a[0] - b[0]);
+      const done = new Set(), numCell = new Set();
+      for (const [, ii, hi] of pairs) { if (done.has(ii)) continue; const it = L.items[ii], isNum = /^[\d.,٫٬]+$/.test(it.s);
+        if (isNum && (numCell.has(hi) || (row[hi] != null))) continue;
+        if (!isNum && numCell.has(hi)) continue;
+        row[hi] = row[hi] == null ? it.s : row[hi] + ' ' + it.s; done.add(ii); if (isNum) numCell.add(hi); }
+      grid.push(row);
+    }
+  }
+  if (!header) throw new Error('لم أجد جدولًا بعناوين واضحة في ملف PDF');
+  // keep one header row on top
+  const H = grid[0]; return toRecords([H, ...grid.filter(r => r !== H && !(r.join('') === H.join('')))], false);
+}
+async function readFile(f) {
+  const n = f.name.toLowerCase();
+  if (n.endsWith('.xlsx') || n.endsWith('.xlsm')) return readXlsx(await f.arrayBuffer());
+  if (n.endsWith('.csv') || n.endsWith('.txt')) return readCsv(await f.text());
+  if (n.endsWith('.pdf')) return readPdf(new Uint8Array(await f.arrayBuffer()));
+  if (n.endsWith('.xls')) throw new Error('صيغة xls القديمة غير مدعومة: افتح الملف واحفظه بصيغة xlsx');
+  throw new Error('الصيغ المدعومة: xlsx أو csv أو pdf');
+}
+
+/* ---------- slots ---------- */
+function renderSlots() {
+  $('slots').innerHTML = KINDS.map(K => { const L = data[K.k] || [], ok = L.some(f => !f.err);
+    if (none[K.k] && !L.length) return `<div class="slot card ok"><b>${K.n} <span class="tag req">إجباري</span></b><small>${K.d}</small><div class="f"><span>✓ ${K.nb}</span><button class="undo" data-unnone="${K.k}">تراجع</button></div></div>`;
+    return `<div class="slot card ${ok ? 'ok' : L.length ? 'err' : ''}"><b>${K.n} <span class="tag ${K.req ? 'req' : ''}">${K.req ? 'إجباري' : 'اختياري'}</span></b><small>${K.d}</small>
+      <div class="files">${L.length ? L.map((f, i) => `<div class="f ${f.err ? 'bad' : ''}"><span>${esc(f.name)} · ${f.err ? esc(f.err) : f.recs.length ? f.recs.length + ' حركة' : 'لا توجد حركات'}</span>
+        ${K.k === 'vat' && !f.err ? `<select data-vt="${i}" aria-label="نوع الحساب">${Object.entries(VT).map(([v, n]) => `<option value="${v}" ${f.vt === v ? 'selected' : ''}>${n}</option>`).join('')}</select>` : ''}
+        <button class="x" data-del="${K.k}" data-i="${i}" aria-label="إزالة">×</button></div>`).join('') : '<div class="st">لم يُرفع بعد</div>'}</div>
+      <div class="acts"><label class="pick">${L.length ? '+ إضافة ملف آخر' : 'اختيار ملف'}<input type="file" multiple accept=".xlsx,.xlsm,.csv,.pdf,.xls" data-k="${K.k}"></label>${K.nb && !L.length ? `<button class="nob" data-none="${K.k}">لا يوجد</button>` : ''}</div></div>`; }).join('');
+}
+$('slots').addEventListener('change', async e => {
+  const vt = e.target.closest('select[data-vt]'); if (vt) { data.vat[+vt.dataset.vt].vt = vt.value; compute(); return; }
+  const inp = e.target.closest('input[type=file]'); if (!inp || !inp.files.length) return; const k = inp.dataset.k, L = data[k] = data[k] || []; delete none[k];
+  $('busy').hidden = false;
+  for (const f of inp.files) {
+    try { const r = await readFile(f); L.push({ name: f.name, ...r, vt: k === 'vat' ? guessVT(f.name, r.recs) : null }); }
+    catch (er) { L.push({ name: f.name, err: er.message || 'تعذّرت قراءة الملف' }); console.error(er); }
+  }
+  $('busy').hidden = true; renderSlots(); fillYears(); compute();
+});
+$('slots').addEventListener('click', e => {
+  const n = e.target.closest('[data-none]'); if (n) { none[n.dataset.none] = true; renderSlots(); compute(); return; }
+  const u = e.target.closest('[data-unnone]'); if (u) { delete none[u.dataset.unnone]; renderSlots(); compute(); return; }
+  const b = e.target.closest('[data-del]'); if (!b) return; const L = data[b.dataset.del]; L.splice(+b.dataset.i, 1); if (!L.length) delete data[b.dataset.del]; renderSlots(); fillYears(); compute(); });
+['year', 'tEarned', 'tAllowed'].forEach(id => $(id).addEventListener('change', compute));
+
+function fillYears() {
+  const cnt = {}; for (const { f } of allFiles()) for (const r of f.recs || []) cnt[r.date.getUTCFullYear()] = (cnt[r.date.getUTCFullYear()] || 0) + 1;
+  const ys = Object.keys(cnt).sort(); const cur = $('year').value;
+  $('year').innerHTML = ys.map(y => `<option>${y}</option>`).join('') || '<option value="">—</option>';
+  const best = ys.slice().sort((a, b) => cnt[b] - cnt[a])[0]; $('year').value = ys.includes(cur) ? cur : (best || '');
+}
+
+/* ---------- the calculation ---------- */
+let last = null;
+function compute() {
+  const Y = +$('year').value; const out = $('out');
+  const okK = k => (data[k] || []).some(f => !f.err);
+  if (!KINDS.some(K => okK(K.k))) { out.innerHTML = '<div class="empty card" style="margin-top:18px">ارفع أي كشف وتظهر نتيجته مباشرة. النتيجة النهائية تحتاج الكشوفات الإجبارية كلها.<br><small>تقدر ترفع ربعًا واحدًا أو أكثر، وكل كشف يقبل أكثر من ملف.</small></div>'; last = null; return; }
+  const missing = KINDS.filter(K => K.req && !okK(K.k) && !none[K.k]);
+  const Z = () => ({ base: 0, tax: 0, zero: 0, n: 0 });
+  const Q = [1, 2, 3, 4].map(() => ({ sales: Z(), sret: Z(), allowed: Z(), purch: Z(), pret: Z(), earned: Z(), vat: { out: [0, 0], in: [0, 0], all: [0, 0], settle: [0, 0] }, has: false }));
+  const flags = { otherYear: [], zero: [], gross: [], mixed: [], novat: [] };
+  const discTax = (amt, mode) => mode === 'ex' ? amt * RATE : mode === 'in' ? amt * RATE / (1 + RATE) : 0;
+  const discBase = (amt, mode) => mode === 'in' ? amt / (1 + RATE) : amt;
+  for (const { k, f: d } of allFiles()) { if (!d.recs) continue;
+    const hasVatNo = d.cols.includes('vatno');
+    for (const r of d.recs) {
+      const y = r.date.getUTCFullYear(), q = Math.floor(r.date.getUTCMonth() / 3);
+      if (y !== Y) { flags.otherYear.push({ k, r }); continue; }
+      const S = Q[q]; if (k !== 'vat') S.has = true;
+      if (k === 'vat') { const v = S.vat[d.vt || 'all']; v[0] += r.debit; v[1] += r.credit; S.hasVat = true; continue; }
+      if (k === 'earned' || k === 'allowed') {
+        const amt = Math.abs(r.debit || r.credit || r.amount || r.total), mode = $(k === 'earned' ? 'tEarned' : 'tAllowed').value;
+        S[k].base += discBase(amt, mode); S[k].tax += discTax(amt, mode); S[k].n++; continue; }
+      const base = r.amount - r.disc, rec = S[k];
+      rec.n++;
+      if (Math.abs(r.tax) < 0.005) { rec.zero += base; flags.zero.push({ k, r }); continue; }
+      rec.base += base; rec.tax += r.tax;
+      const tol = Math.max(0.06, Math.abs(r.tax) * 0.003);
+      if (Math.abs(r.tax - base * RATE) <= tol) {}
+      else if (r.disc && Math.abs(r.tax - r.amount * RATE) <= tol) flags.gross.push({ k, r });
+      else flags.mixed.push({ k, r });
+      if ((k === 'purch' || k === 'pret') && hasVatNo && !r.vatno) flags.novat.push({ k, r });
+    }
+  }
+  const R = Q.map(S => {
+    const outTax = S.sales.tax - S.sret.tax - S.allowed.tax, inTax = S.purch.tax - S.pret.tax - S.earned.tax;
+    // the ledger's own figures: output account = credits less debits (returns), input account = debits less credits
+    const ledOut = S.vat.out[1] - S.vat.out[0] + S.vat.all[1], ledIn = S.vat.in[0] - S.vat.in[1] + S.vat.all[0];
+    return { ...S, outTax, inTax, due: outTax - inTax, ledOut, ledIn };
+  });
+  const P = [0, 1, 2, 3].filter(i => R[i].has);
+  if (!P.includes(qSel)) qSel = P[0] ?? 0;
+  last = { Y, R, flags, P, missing, okK };
+  render();
+}
+
+const KN = Object.fromEntries(KINDS.map(K => [K.k, K.n]));
+let qSel = 0;
+function render() {
+  const { Y, R, flags, P } = last, yr = P.map(i => R[i]).reduce((a, s) => ({ out: a.out + s.outTax, inp: a.inp + s.inTax, due: a.due + s.due }), { out: 0, inp: 0, due: 0 });
+  const qn = ['الربع الأول (يناير – مارس)', 'الربع الثاني (أبريل – يونيو)', 'الربع الثالث (يوليو – سبتمبر)', 'الربع الرابع (أكتوبر – ديسمبر)'];
+  const dueTxt = v => v >= 0 ? 'مستحق الدفع' : 'رصيد لصالحك';
+  if (!P.length) { $('out').innerHTML = '<div class="empty card" style="margin-top:18px">لا توجد حركات في السنة المختارة.</div>'; return; }
+  const { missing, okK } = last, partial = missing.some(K => K.k !== 'vat');
+  const inc = [okK('sales') && 'ضريبة المبيعات', okK('sret') && 'مردود المبيعات', okK('allowed') && 'الخصم المسموح', okK('purch') && 'ضريبة المشتريات', okK('pret') && 'مردود المشتريات', okK('earned') && 'الخصم المكتسب'].filter(Boolean);
+  let h = missing.length ? `<div class="part card"><b>${partial ? 'نتيجة جزئية' : 'الضريبة كاملة، والمطابقة ناقصة'}</b><p>${partial ? `الأرقام تشمل: ${inc.join('، ') || '—'} فقط.` : 'الضريبة محسوبة من كل الكشوفات، والمطابقة مع الدفتر تنتظر كشف حساب الضريبة.'}</p><p>الناقص: ${missing.map(K => K.n).join(' · ')}</p></div>` : '';
+  h += `<h2>${partial ? 'الضريبة حسب الكشوفات المرفوعة' : 'صافي الضريبة'} ${P.length > 1 ? 'لكل ربع' : 'للربع'} · ${Y}</h2><div class="qs">` + P.map(i => [R[i], i]).map(([s, i]) => `<div class="q card"><div class="t">${qn[i]}</div>
+    <div class="due num ${s.due < 0 ? 'ref' : ''}">${fmt(Math.abs(s.due))}</div><div class="t">${partial ? 'غير نهائي' : dueTxt(s.due)}</div>
+    <div class="m"><span>المخرجات</span><span class="num">${fmt(s.outTax)}</span></div><div class="m"><span>المدخلات</span><span class="num">${fmt(s.inTax)}</span></div></div>`).join('') +
+    (P.length < 2 ? '' : `<div class="q card year"><div class="t">إجمالي ${P.length === 4 ? 'السنة' : 'الفترة'}</div><div class="due num">${fmt(Math.abs(yr.due))}</div><div class="t">${partial ? 'غير نهائي' : dueTxt(yr.due)}</div>
+    <div class="m"><span>المخرجات</span><span class="num">${fmt(yr.out)}</span></div><div class="m"><span>المدخلات</span><span class="num">${fmt(yr.inp)}</span></div></div>`) + `</div>`;
+  // return lines for the chosen quarter
+  h += `<h2>بنود الإقرار</h2>${P.length > 1 ? `<div class="tabs">${P.map(i => `<button data-q="${i}" aria-pressed="${i === qSel}">${qn[i].split(' (')[0]}</button>`).join('')}</div>` : `<p class="note">${qn[qSel]}</p>`}`;
+  const s = R[qSel];
+  const line = (t, base, adj, tax, cls = '') => `<tr class="${cls}"><td>${t}</td><td class="n num">${fmt(base)}</td><td class="n num">${adj ? fmt(-adj) : '—'}</td><td class="n num">${fmt(tax)}</td></tr>`;
+  h += `<div class="card scroll"><table><thead><tr><th>البند</th><th class="n">المبلغ (ريال)</th><th class="n">التعديلات</th><th class="n">الضريبة</th></tr></thead><tbody>
+    <tr class="sec"><td colspan="4">المبيعات</td></tr>
+    ${line('المبيعات الخاضعة للنسبة الأساسية 15%', s.sales.base, s.sret.base + s.allowed.base, s.sales.tax - s.sret.tax - s.allowed.tax)}
+    ${line('مبيعات بدون ضريبة (صفرية أو معفاة: حدّد نوعها)', s.sales.zero, s.sret.zero, 0)}
+    ${line('إجمالي المبيعات', s.sales.base + s.sales.zero, s.sret.base + s.allowed.base + s.sret.zero, s.outTax, 'tot')}
+    <tr class="sec"><td colspan="4">المشتريات</td></tr>
+    ${line('المشتريات الخاضعة للنسبة الأساسية 15%', s.purch.base, s.pret.base + s.earned.base, s.purch.tax - s.pret.tax - s.earned.tax)}
+    ${line('مشتريات بدون ضريبة (صفرية أو معفاة)', s.purch.zero, s.pret.zero, 0)}
+    ${line('إجمالي المشتريات', s.purch.base + s.purch.zero, s.pret.base + s.earned.base + s.pret.zero, s.inTax, 'tot')}
+    <tr class="tot"><td>صافي الضريبة المستحقة للفترة</td><td></td><td></td><td class="n num">${fmt(s.due)}</td></tr></tbody></table></div>
+    <p class="note">التعديلات = المردودات والخصومات المسجّلة في الربع. الاستيراد والاحتساب العكسي والتصحيحات من فترات سابقة لا تظهر هنا، فأضفها يدويًا في الإقرار إن وُجدت.</p>`;
+  // counts by statement
+  h += `<div class="card scroll" style="margin-top:10px"><table><thead><tr><th>الكشف</th><th class="n">عدد الحركات</th><th class="n">المبلغ الخاضع</th><th class="n">الضريبة</th></tr></thead><tbody>` +
+    ['sales', 'sret', 'allowed', 'purch', 'pret', 'earned'].filter(k => data[k]).map(k => `<tr><td>${KN[k]}</td><td class="n num">${s[k].n}</td><td class="n num">${fmt(s[k].base)}</td><td class="n num">${fmt(s[k].tax)}</td></tr>`).join('') + `</tbody></table></div>`;
+  // VAT account reconciliation
+  if (data.vat) {
+    const types = [...new Set(data.vat.filter(f => !f.err).map(f => f.vt))];
+    h += `<h2>المطابقة مع حساب الضريبة</h2><div class="card scroll"><table><thead><tr><th>الربع</th><th class="n">المخرجات في الدفتر</th><th class="n">المحسوبة من الكشوفات</th><th class="n">الفرق</th><th class="n">المدخلات في الدفتر</th><th class="n">المحسوبة من الكشوفات</th><th class="n">الفرق</th></tr></thead><tbody>` +
+      P.map(i => { const x = R[i], d1 = x.ledOut - x.outTax, d2 = x.ledIn - x.inTax, c = d => `style="color:${Math.abs(d) > 1 ? 'var(--warn)' : 'var(--g)'}"`;
+        return `<tr><td>${qn[i].split(' (')[0]}</td><td class="n num">${fmt(x.ledOut)}</td><td class="n num">${fmt(x.outTax)}</td><td class="n num" ${c(d1)}>${fmt(d1)}</td><td class="n num">${fmt(x.ledIn)}</td><td class="n num">${fmt(x.inTax)}</td><td class="n num" ${c(d2)}>${fmt(d2)}</td></tr>`; }).join('') +
+      `</tbody></table></div><p class="note">حدّد نوع كل ملف من القائمة بجانب اسمه. حساب المخرجات يُقرأ دائن ناقص مدين، وحساب المدخلات مدين ناقص دائن.${types.includes('all') ? ' في الحساب الشامل: الدائن يقابل المخرجات والمدين يقابل المدخلات، وسداد الضريبة للهيئة يظهر مدينًا فاطرحه قبل الحكم على الفرق.' : ''}${types.includes('settle') ? ' حساب التسوية أو السداد لا يدخل في المقارنة.' : ''}</p>`;
+  }
+  // flags
+  const F = [
+    ['novat', 'مشتريات عليها ضريبة بدون الرقم الضريبي للمورد', 'لا تُخصم ضريبة المدخلات إلا بفاتورة ضريبية فيها الرقم الضريبي للمورد. راجع هذه الفواتير قبل خصم ضريبتها.'],
+    ['mixed', 'ضريبة لا تساوي 15% من المبلغ', 'غالبًا فاتورة فيها أصناف خاضعة وأصناف معفاة، أو خطأ إدخال. تأكّد من الفاتورة الأصلية.'],
+    ['gross', 'ضريبة محسوبة على المبلغ قبل الخصم', 'الضريبة تُحسب على المبلغ بعد الخصم إذا كان الخصم في نفس الفاتورة. الفرق بسيط في الغالب.'],
+    ['zero', 'حركات بدون ضريبة', 'حدّد هل هي صفرية (مثل التصدير) أو معفاة أو غير خاضعة، لأن لكل نوع خانة في الإقرار.'],
+    ['otherYear', 'حركات من سنة أخرى (غير محسوبة)', 'تاريخها خارج السنة المختارة.'],
+  ];
+  const fl = F.filter(([k]) => flags[k].length);
+  h += `<h2>تنبيهات المراجعة</h2>` + (fl.length ? `<div class="warns">` + fl.map(([k, t, p]) => { const L = flags[k], sumTax = L.reduce((a, x) => a + x.r.tax, 0);
+    return `<details class="w card"><summary>${t} · ${L.length} حركة${sumTax ? ` · ضريبتها ${fmt(sumTax)}` : ''}</summary><p>${p}</p><div class="scroll"><table><thead><tr><th>الكشف</th><th>التاريخ</th><th>الرقم</th><th>الاسم</th><th class="n">المبلغ</th><th class="n">الخصم</th><th class="n">الضريبة</th><th class="n">15% المتوقعة</th></tr></thead><tbody>` +
+      L.slice(0, 200).map(({ k: kk, r }) => `<tr><td>${KN[kk]}</td><td class="num">${r.date.toISOString().slice(0, 10)}</td><td>${esc(r.no || '')}</td><td>${esc(r.name || r.desc || '')}</td><td class="n num">${fmt(r.amount)}</td><td class="n num">${fmt(r.disc)}</td><td class="n num">${fmt(r.tax)}</td><td class="n num">${fmt((r.amount - r.disc) * RATE)}</td></tr>`).join('') +
+      `</tbody></table></div>${L.length > 200 ? `<p>تظهر أول 200 حركة، والكل في ملف التصدير.</p>` : ''}</details>`; }).join('') + `</div>` : '<div class="empty card">لا توجد تنبيهات.</div>');
+  h += `<div class="exp card"><b>حفظ التقرير ومشاركته</b><input id="org" placeholder="اسم المنشأة (يظهر في التقرير، اختياري)" value="${esc(localStorage.getItem('vat:org') || '')}">
+    <div class="row"><button class="btn" id="exXlsx">تحميل Excel</button><button class="btn" id="exPdf">حفظ PDF</button><button class="btn ghost" id="exShare">مشاركة</button></div>
+    <p class="note" style="margin:0">ملف Excel فيه: الملخص، بنود الإقرار لكل ربع، تفاصيل الكشوفات${data.vat ? '، المطابقة' : ''}${fl.length ? '، التنبيهات' : ''}. "حفظ PDF" يفتح شاشة الطباعة: اختر "حفظ بتنسيق PDF".</p></div>`;
+  $('out').innerHTML = h;
+}
+$('out').addEventListener('click', e => {
+  const t = e.target.closest('[data-q]'); if (t) { qSel = +t.dataset.q; render(); return; }
+  if (e.target.id === 'exXlsx') exportXlsx(); if (e.target.id === 'exPdf') exportPdf(); if (e.target.id === 'exShare') shareReport();
+});
+$('out').addEventListener('input', e => { if (e.target.id === 'org') localStorage.setItem('vat:org', e.target.value.trim()); });
+const r2 = v => Math.round(v * 100) / 100;
+const QN = ['الربع الأول', 'الربع الثاني', 'الربع الثالث', 'الربع الرابع'], QM = ['يناير – مارس', 'أبريل – يونيو', 'يوليو – سبتمبر', 'أكتوبر – ديسمبر'];
+const org = () => (localStorage.getItem('vat:org') || '').trim();
+const PREP = 'إعداد المحاسب: حسام الشغدري'; // fixed at the end of every report
+const today = () => new Date().toISOString().slice(0, 10);
+// the return lines of one quarter, shared by Excel and PDF: [label, amount, adjustments, tax, isTotal]
+const retLines = s => [
+  ['المبيعات الخاضعة للنسبة الأساسية 15%', s.sales.base, s.sret.base + s.allowed.base, s.sales.tax - s.sret.tax - s.allowed.tax],
+  ['مبيعات بدون ضريبة (صفرية أو معفاة)', s.sales.zero, s.sret.zero, 0],
+  ['إجمالي المبيعات', s.sales.base + s.sales.zero, s.sret.base + s.allowed.base + s.sret.zero, s.outTax, 1],
+  ['المشتريات الخاضعة للنسبة الأساسية 15%', s.purch.base, s.pret.base + s.earned.base, s.purch.tax - s.pret.tax - s.earned.tax],
+  ['مشتريات بدون ضريبة (صفرية أو معفاة)', s.purch.zero, s.pret.zero, 0],
+  ['إجمالي المشتريات', s.purch.base + s.purch.zero, s.pret.base + s.earned.base + s.pret.zero, s.inTax, 1],
+  ['صافي الضريبة المستحقة للفترة', '', '', s.due, 1]];
+const status = (v, partial) => partial ? 'غير نهائي' : v >= 0 ? 'مستحق الدفع' : 'رصيد لصالحك';
+
+/* ---------- a real Excel file (.xlsx), right-to-left sheets, money formatted, headers bold ---------- */
+const xe = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const colL = i => { let s = ''; i++; while (i) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
+// cell: number, string, or {v, s}: s = 'h' header, 't' title, 'b' bold total, 'sec' section
+const ST = { h: 1, t: 4, b: 3, sec: 5 };
+function sheetXml(rows, widths) {
+  const body = rows.map((r, ri) => `<row r="${ri + 1}">` + r.map((c, ci) => { if (c === '' || c == null) return ''; const o = typeof c === 'object' ? c : { v: c }, ref = colL(ci) + (ri + 1);
+    let st = o.s ? ST[o.s] : 0; if (typeof o.v === 'number') { if (st === 0) st = 2; if (o.s === 'b') st = 3; return `<c r="${ref}" s="${st}"><v>${r2(o.v)}</v></c>`; }
+    if (o.s === 'b') st = 6; return `<c r="${ref}" s="${st}" t="inlineStr"><is><t xml:space="preserve">${xe(o.v)}</t></is></c>`; }).join('') + '</row>').join('');
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView rightToLeft="1" workbookViewId="0"/></sheetViews><cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${body}</sheetData></worksheet>`;
+}
+async function makeXlsx(sheets) {
+  const z = new JSZip(), ns = 'http://schemas.openxmlformats.org/';
+  z.file('[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="${ns}package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`);
+  z.file('_rels/.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${ns}package/2006/relationships"><Relationship Id="rId1" Type="${ns}officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`);
+  z.file('xl/workbook.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="${ns}spreadsheetml/2006/main" xmlns:r="${ns}officeDocument/2006/relationships"><bookViews><workbookView/></bookViews><sheets>${sheets.map((sh, i) => `<sheet name="${xe(sh.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>`);
+  z.file('xl/_rels/workbook.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${ns}package/2006/relationships">${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="${ns}officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length + 1}" Type="${ns}officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`);
+  z.file('xl/styles.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="${ns}spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.00"/></numFmts><fonts count="3"><font><sz val="11"/><name val="Arial"/></font><font><b/><sz val="11"/><name val="Arial"/></font><font><b/><sz val="14"/><color rgb="FF0B6B45"/><name val="Arial"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE7F3EC"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left/><right/><top style="thin"><color rgb="FF14211B"/></top><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="7"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="164" fontId="1" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1"/><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="0" fontId="1" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`);
+  sheets.forEach((sh, i) => z.file(`xl/worksheets/sheet${i + 1}.xml`, sheetXml([...sh.rows, [], [{ v: PREP, s: 'b' }]], sh.widths)));
+  return await z.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', compression: 'DEFLATE' });
+}
+async function buildXlsx() {
+  const { Y, R, P, flags, missing } = last, partial = missing.some(K => K.k !== 'vat'), title = { v: `تقرير ضريبة القيمة المضافة ${Y}${org() ? ' · ' + org() : ''}`, s: 't' };
+  const H = a => a.map(v => ({ v, s: 'h' }));
+  const sum = [[title], [`تاريخ التقرير: ${today()}${partial ? ' · نتيجة جزئية (كشوفات ناقصة)' : ''}`], [], H(['الربع', 'الفترة', 'ضريبة المخرجات', 'ضريبة المدخلات', 'صافي الضريبة', 'الحالة'])];
+  let to = 0, ti = 0; P.forEach(i => { const s = R[i]; to += s.outTax; ti += s.inTax; sum.push([QN[i], QM[i], s.outTax, s.inTax, s.due, status(s.due, partial)]); });
+  if (P.length > 1) sum.push([{ v: 'الإجمالي', s: 'b' }, '', { v: to, s: 'b' }, { v: ti, s: 'b' }, { v: to - ti, s: 'b' }, status(to - ti, partial)]);
+  const ret = [[title], []]; P.forEach(i => { ret.push([{ v: `${QN[i]} (${QM[i]})`, s: 'sec' }, { v: '', s: 'sec' }, { v: '', s: 'sec' }, { v: '', s: 'sec' }]); ret.push(H(['البند', 'المبلغ (ريال)', 'التعديلات', 'الضريبة']));
+    retLines(R[i]).forEach(([t, a, adj, tax, tot]) => ret.push(tot ? [{ v: t, s: 'b' }, a === '' ? '' : { v: a, s: 'b' }, adj === '' ? '' : { v: -adj, s: 'b' }, { v: tax, s: 'b' }] : [t, a, -adj, tax])); ret.push([]); });
+  ret.push(['التعديلات = المردودات والخصومات المسجّلة في الربع. الاستيراد والاحتساب العكسي والتصحيحات من فترات سابقة تُضاف يدويًا.']);
+  const det = [[title], [], H(['الربع', 'مبيعات خاضعة', 'مردود مبيعات', 'خصم مسموح', 'ضريبة المخرجات', 'مبيعات بدون ضريبة', 'مشتريات خاضعة', 'مردود مشتريات', 'خصم مكتسب', 'ضريبة المدخلات', 'مشتريات بدون ضريبة', 'صافي الضريبة'])];
+  P.forEach(i => { const s = R[i]; det.push([QN[i], s.sales.base, s.sret.base, s.allowed.base, s.outTax, s.sales.zero, s.purch.base, s.pret.base, s.earned.base, s.inTax, s.purch.zero, s.due]); });
+  const sheets = [{ name: 'الملخص', rows: sum, widths: [16, 18, 18, 18, 18, 16] }, { name: 'بنود الإقرار', rows: ret, widths: [44, 18, 16, 16] }, { name: 'تفاصيل الكشوفات', rows: det, widths: [14, 16, 14, 13, 16, 16, 16, 14, 13, 16, 16, 16] }];
+  if (data.vat) { const rec = [[title], [], H(['الربع', 'المخرجات في الدفتر', 'المحسوبة من الكشوفات', 'الفرق', 'المدخلات في الدفتر', 'المحسوبة من الكشوفات', 'الفرق'])];
+    P.forEach(i => { const x = R[i]; rec.push([QN[i], x.ledOut, x.outTax, x.ledOut - x.outTax, x.ledIn, x.inTax, x.ledIn - x.inTax]); }); sheets.push({ name: 'المطابقة', rows: rec, widths: [14, 18, 20, 12, 18, 20, 12] }); }
+  const names = { novat: 'بدون رقم ضريبي', mixed: 'ضريبة ليست 15%', gross: 'ضريبة قبل الخصم', zero: 'بدون ضريبة', otherYear: 'سنة أخرى' }, fr = [H(['التنبيه', 'الكشف', 'التاريخ', 'الرقم', 'الاسم', 'الرقم الضريبي', 'المبلغ', 'الخصم', 'الضريبة', '15% المتوقعة'])];
+  for (const k in flags) for (const { k: kk, r } of flags[k]) fr.push([names[k], KN[kk], r.date.toISOString().slice(0, 10), String(r.no || ''), r.name || r.desc || '', String(r.vatno || ''), r.amount, r.disc, r.tax, (r.amount - r.disc) * RATE]);
+  if (fr.length > 1) sheets.push({ name: 'التنبيهات', rows: fr, widths: [18, 16, 12, 12, 30, 18, 14, 12, 12, 14] });
+  return { blob: await makeXlsx(sheets), name: `تقرير-الضريبة-${Y}${org() ? '-' + org().replace(/[\\/:*?"<>|]/g, '').slice(0, 30) : ''}.xlsx` };
+}
+function saveBlob(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); }
+async function exportXlsx() { const { blob, name } = await buildXlsx(); saveBlob(blob, name); window.__vat.lastXlsx = blob; }
+
+/* ---------- PDF: a clean A4 report printed by the phone itself ("Save as PDF" in the print screen) ---------- */
+function exportPdf() {
+  const { Y, R, P, missing } = last, partial = missing.some(K => K.k !== 'vat'), f = v => v === '' ? '' : fmt(v);
+  let h = `<h1>تقرير ضريبة القيمة المضافة ${Y}</h1><p class="meta">${org() ? esc(org()) + ' · ' : ''}تاريخ التقرير ${today()}${partial ? ' · نتيجة جزئية: الناقص ' + missing.map(K => K.n).join('، ') : ''}</p>`;
+  h += `<h2>الملخص</h2><table><tr><th>الربع</th><th>ضريبة المخرجات</th><th>ضريبة المدخلات</th><th>صافي الضريبة</th><th>الحالة</th></tr>`;
+  let to = 0, ti = 0; P.forEach(i => { const s = R[i]; to += s.outTax; ti += s.inTax; h += `<tr><td>${QN[i]} (${QM[i]})</td><td class="n">${fmt(s.outTax)}</td><td class="n">${fmt(s.inTax)}</td><td class="n">${fmt(s.due)}</td><td>${status(s.due, partial)}</td></tr>`; });
+  if (P.length > 1) h += `<tr class="tot"><td>الإجمالي</td><td class="n">${fmt(to)}</td><td class="n">${fmt(ti)}</td><td class="n">${fmt(to - ti)}</td><td>${status(to - ti, partial)}</td></tr>`;
+  h += `</table>`;
+  P.forEach(i => { h += `<div class="q"><h2>بنود الإقرار · ${QN[i]} (${QM[i]})</h2><table><tr><th>البند</th><th>المبلغ (ريال)</th><th>التعديلات</th><th>الضريبة</th></tr>` +
+    retLines(R[i]).map(([t, a, adj, tax, tot]) => `<tr class="${tot ? 'tot' : ''}"><td>${t}</td><td class="n">${f(a)}</td><td class="n">${adj === '' ? '' : adj ? fmt(-adj) : '—'}</td><td class="n">${fmt(tax)}</td></tr>`).join('') + `</table></div>`; });
+  if (data.vat) { h += `<div class="q"><h2>المطابقة مع حساب الضريبة</h2><table><tr><th>الربع</th><th>المخرجات في الدفتر</th><th>المحسوبة</th><th>الفرق</th><th>المدخلات في الدفتر</th><th>المحسوبة</th><th>الفرق</th></tr>` +
+    P.map(i => { const x = R[i]; return `<tr><td>${QN[i]}</td><td class="n">${fmt(x.ledOut)}</td><td class="n">${fmt(x.outTax)}</td><td class="n">${fmt(x.ledOut - x.outTax)}</td><td class="n">${fmt(x.ledIn)}</td><td class="n">${fmt(x.inTax)}</td><td class="n">${fmt(x.ledIn - x.inTax)}</td></tr>`; }).join('') + `</table></div>`; }
+  h += `<p class="prep">${PREP}</p><p class="foot">أداة مساعدة للتحضير والمطابقة، والإقرار النهائي يُراجع قبل التقديم.</p>`;
+  $('report').innerHTML = h; const t = document.title; document.title = `تقرير-الضريبة-${Y}${org() ? '-' + org() : ''}`; window.print(); setTimeout(() => { document.title = t; }, 1500);
+}
+
+/* ---------- share: the Excel file itself where the phone allows it, otherwise the summary as text ---------- */
+async function shareReport() {
+  const { Y, R, P, missing } = last, partial = missing.some(K => K.k !== 'vat'), { blob, name } = await buildXlsx(), file = new File([blob], name, { type: blob.type });
+  const text = `ملخص ضريبة القيمة المضافة ${Y}${org() ? ' · ' + org() : ''}\n` + P.map(i => `${QN[i]}: المخرجات ${fmt(R[i].outTax)} · المدخلات ${fmt(R[i].inTax)} · الصافي ${fmt(R[i].due)} (${status(R[i].due, partial)})`).join('\n') + '\n\n' + PREP;
+  try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name, text }); return; }
+    if (navigator.share) { await navigator.share({ title: `ضريبة ${Y}`, text }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+  saveBlob(blob, name);
+}
+window.__vat = { data, readFile, compute, buildXlsx, exportPdf };
+renderSlots(); fillYears(); compute();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
