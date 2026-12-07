@@ -39,8 +39,13 @@
   let sheetClose = null;
   function sheet(html, onMount) {
     const w = $('#sheetWrap'); $('#sheetBody').innerHTML = html; w.hidden = false;
+    // 0.6.5: the page behind stays still while a sheet is open (pinned where it was, and put back on close)
+    const B = document.body, y = window.scrollY;
+    if (!B.classList.contains('sheet-open')) { B.classList.add('sheet-open'); B.style.top = -y + 'px'; B.dataset.y = y; }
     return new Promise(res => {
-      sheetClose = v => { w.hidden = true; sheetClose = null; res(v); };
+      sheetClose = v => { w.hidden = true; sheetClose = null;
+        if (B.classList.contains('sheet-open')) { const y0 = +B.dataset.y || 0; B.classList.remove('sheet-open'); B.style.top = ''; window.scrollTo(0, y0); }
+        res(v); };
       $('.sheet-bg', w).onclick = () => sheetClose && sheetClose(null);
       if (onMount) onMount($('#sheetBody'), v => sheetClose && sheetClose(v));
     });
@@ -285,7 +290,7 @@ ${PRO.shop() ? `<button data-go="#pro"><span style="background:linear-gradient(1
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const timer = setInterval(() => {
       if (!track.isConnected) { clearInterval(timer); return; }
-      if (Date.now() < hold || document.hidden) return;
+      if (Date.now() < hold || document.hidden || sheetClose) return;
       track.scrollTo({ left: center(cur + (rtl ? -1 : 1)), behavior: 'smooth' });
     }, 3200);
   }
