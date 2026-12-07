@@ -116,6 +116,7 @@ tr.tot td{font-weight:700;border-top:2px solid var(--ink)}
 <div class="wrap">
   <h1>حاسبة ضريبة القيمة المضافة الربع سنوية</h1>
   <p class="lead">ارفع كشوفات النظام المحاسبي (Excel أو PDF)، فيحسب ضريبة المخرجات والمدخلات وصافي الضريبة لكل ربع، ويطابقها مع حساب الضريبة، وينبّهك على الحركات المشكوك فيها. الملفات تُقرأ داخل جهازك ولا تُرفع لأي جهة.</p>
+  <p class="lead" style="font-size:13.5px;margin-top:-4px">فكرة وتصميم: المحاسب حسام الشغدري · <a href="https://t.me/alyaqidh_acc" target="_blank" rel="noopener">قناة المحاسب اليقظ</a></p>
 
   <div class="slots" id="slots"></div>
   <div class="opts card" style="padding:10px 14px">
@@ -126,7 +127,7 @@ tr.tot td{font-weight:700;border-top:2px solid var(--ink)}
   <p class="note">الخصم يغيّر الضريبة فقط إذا صدر به إشعار دائن أو مدين يبيّن الضريبة. الخصم النقدي على السداد بدون إشعار لا يغيّرها.</p>
 
   <div id="out"></div>
-  <div class="foot">تصميم وتطوير <b>حسام</b> · أداة مساعدة للتحضير والمطابقة، والإقرار النهائي يراجعه المحاسب قبل التقديم.</div>
+  <div class="foot">فكرة وتصميم: <b>المحاسب حسام الشغدري</b> · <a href="https://t.me/alyaqidh_acc" target="_blank" rel="noopener">قناة المحاسب اليقظ</a><br>أداة مساعدة للتحضير والمطابقة، والإقرار النهائي يراجعه المحاسب قبل التقديم.</div>
 </div>
 <div class="busy" id="busy" hidden><div>جاري قراءة الملف…</div></div>
 <div id="report"></div>
@@ -420,7 +421,7 @@ function render() {
     return `<details class="w card"><summary>${t} · ${L.length} حركة${sumTax ? ` · ضريبتها ${fmt(sumTax)}` : ''}</summary><p>${p}</p><div class="scroll"><table><thead><tr><th>الكشف</th><th>التاريخ</th><th>الرقم</th><th>الاسم</th><th class="n">المبلغ</th><th class="n">الخصم</th><th class="n">الضريبة</th><th class="n">15% المتوقعة</th></tr></thead><tbody>` +
       L.slice(0, 200).map(({ k: kk, r }) => `<tr><td>${KN[kk]}</td><td class="num">${r.date.toISOString().slice(0, 10)}</td><td>${esc(r.no || '')}</td><td>${esc(r.name || r.desc || '')}</td><td class="n num">${fmt(r.amount)}</td><td class="n num">${fmt(r.disc)}</td><td class="n num">${fmt(r.tax)}</td><td class="n num">${fmt((r.amount - r.disc) * RATE)}</td></tr>`).join('') +
       `</tbody></table></div>${L.length > 200 ? `<p>تظهر أول 200 حركة، والكل في ملف التصدير.</p>` : ''}</details>`; }).join('') + `</div>` : '<div class="empty card">لا توجد تنبيهات.</div>');
-  h += `<div class="exp card"><b>حفظ التقرير ومشاركته</b><input id="org" placeholder="اسم المنشأة (يظهر في التقرير، اختياري)" value="${esc(localStorage.getItem('vat:org') || '')}">
+  h += `<div class="exp card"><b>حفظ التقرير ومشاركته</b><input id="org" placeholder="اسم المنشأة (يظهر في التقرير، اختياري)" value="${esc(localStorage.getItem('vat:org') || '')}"><input id="prep" placeholder="أعدّ التقرير: اسمك (يظهر في آخر التقرير، اختياري)" value="${esc(localStorage.getItem('vat:prep') || '')}">
     <div class="row"><button class="btn" id="exXlsx">تحميل Excel</button><button class="btn" id="exPdf">حفظ PDF</button><button class="btn ghost" id="exShare">مشاركة</button></div>
     <p class="note" style="margin:0">ملف Excel فيه: الملخص، بنود الإقرار لكل ربع، تفاصيل الكشوفات${data.vat ? '، المطابقة' : ''}${fl.length ? '، التنبيهات' : ''}. "حفظ PDF" يفتح شاشة الطباعة: اختر "حفظ بتنسيق PDF".</p></div>`;
   $('out').innerHTML = h;
@@ -429,11 +430,12 @@ $('out').addEventListener('click', e => {
   const t = e.target.closest('[data-q]'); if (t) { qSel = +t.dataset.q; render(); return; }
   if (e.target.id === 'exXlsx') exportXlsx(); if (e.target.id === 'exPdf') exportPdf(); if (e.target.id === 'exShare') shareReport();
 });
-$('out').addEventListener('input', e => { if (e.target.id === 'org') localStorage.setItem('vat:org', e.target.value.trim()); });
+$('out').addEventListener('input', e => { if (e.target.id === 'org') localStorage.setItem('vat:org', e.target.value.trim()); if (e.target.id === 'prep') localStorage.setItem('vat:prep', e.target.value.trim()); });
 const r2 = v => Math.round(v * 100) / 100;
 const QN = ['الربع الأول', 'الربع الثاني', 'الربع الثالث', 'الربع الرابع'], QM = ['يناير – مارس', 'أبريل – يونيو', 'يوليو – سبتمبر', 'أكتوبر – ديسمبر'];
 const org = () => (localStorage.getItem('vat:org') || '').trim();
-const PREP = 'إعداد المحاسب: حسام الشغدري'; // fixed at the end of every report
+// the report carries the name of whoever prepared it, as they typed it (nothing when left empty)
+const prepLine = () => { const n = (localStorage.getItem('vat:prep') || '').trim(); return n ? 'إعداد: ' + n : ''; };
 const today = () => new Date().toISOString().slice(0, 10);
 // the return lines of one quarter, shared by Excel and PDF: [label, amount, adjustments, tax, isTotal]
 const retLines = s => [
@@ -464,7 +466,7 @@ async function makeXlsx(sheets) {
   z.file('xl/workbook.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="${ns}spreadsheetml/2006/main" xmlns:r="${ns}officeDocument/2006/relationships"><bookViews><workbookView/></bookViews><sheets>${sheets.map((sh, i) => `<sheet name="${xe(sh.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>`);
   z.file('xl/_rels/workbook.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${ns}package/2006/relationships">${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="${ns}officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length + 1}" Type="${ns}officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`);
   z.file('xl/styles.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="${ns}spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.00"/></numFmts><fonts count="3"><font><sz val="11"/><name val="Arial"/></font><font><b/><sz val="11"/><name val="Arial"/></font><font><b/><sz val="14"/><color rgb="FF0B6B45"/><name val="Arial"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE7F3EC"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left/><right/><top style="thin"><color rgb="FF14211B"/></top><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="7"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="164" fontId="1" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1"/><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="0" fontId="1" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`);
-  sheets.forEach((sh, i) => z.file(`xl/worksheets/sheet${i + 1}.xml`, sheetXml([...sh.rows, [], [{ v: PREP, s: 'b' }]], sh.widths)));
+  sheets.forEach((sh, i) => z.file(`xl/worksheets/sheet${i + 1}.xml`, sheetXml(prepLine() ? [...sh.rows, [], [{ v: prepLine(), s: 'b' }]] : sh.rows, sh.widths)));
   return await z.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', compression: 'DEFLATE' });
 }
 async function buildXlsx() {
@@ -501,14 +503,14 @@ function exportPdf() {
     retLines(R[i]).map(([t, a, adj, tax, tot]) => `<tr class="${tot ? 'tot' : ''}"><td>${t}</td><td class="n">${f(a)}</td><td class="n">${adj === '' ? '' : adj ? fmt(-adj) : '—'}</td><td class="n">${fmt(tax)}</td></tr>`).join('') + `</table></div>`; });
   if (data.vat) { h += `<div class="q"><h2>المطابقة مع حساب الضريبة</h2><table><tr><th>الربع</th><th>المخرجات في الدفتر</th><th>المحسوبة</th><th>الفرق</th><th>المدخلات في الدفتر</th><th>المحسوبة</th><th>الفرق</th></tr>` +
     P.map(i => { const x = R[i]; return `<tr><td>${QN[i]}</td><td class="n">${fmt(x.ledOut)}</td><td class="n">${fmt(x.outTax)}</td><td class="n">${fmt(x.ledOut - x.outTax)}</td><td class="n">${fmt(x.ledIn)}</td><td class="n">${fmt(x.inTax)}</td><td class="n">${fmt(x.ledIn - x.inTax)}</td></tr>`; }).join('') + `</table></div>`; }
-  h += `<p class="prep">${PREP}</p><p class="foot">أداة مساعدة للتحضير والمطابقة، والإقرار النهائي يُراجع قبل التقديم.</p>`;
+  h += `${prepLine() ? `<p class="prep">${esc(prepLine())}</p>` : ''}<p class="foot">أداة مساعدة للتحضير والمطابقة، والإقرار النهائي يُراجع قبل التقديم.</p>`;
   $('report').innerHTML = h; const t = document.title; document.title = `تقرير-الضريبة-${Y}${org() ? '-' + org() : ''}`; window.print(); setTimeout(() => { document.title = t; }, 1500);
 }
 
 /* ---------- share: the Excel file itself where the phone allows it, otherwise the summary as text ---------- */
 async function shareReport() {
   const { Y, R, P, missing } = last, partial = missing.some(K => K.k !== 'vat'), { blob, name } = await buildXlsx(), file = new File([blob], name, { type: blob.type });
-  const text = `ملخص ضريبة القيمة المضافة ${Y}${org() ? ' · ' + org() : ''}\n` + P.map(i => `${QN[i]}: المخرجات ${fmt(R[i].outTax)} · المدخلات ${fmt(R[i].inTax)} · الصافي ${fmt(R[i].due)} (${status(R[i].due, partial)})`).join('\n') + '\n\n' + PREP;
+  const text = `ملخص ضريبة القيمة المضافة ${Y}${org() ? ' · ' + org() : ''}\n` + P.map(i => `${QN[i]}: المخرجات ${fmt(R[i].outTax)} · المدخلات ${fmt(R[i].inTax)} · الصافي ${fmt(R[i].due)} (${status(R[i].due, partial)})`).join('\n') + (prepLine() ? '\n\n' + prepLine() : '');
   try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name, text }); return; }
     if (navigator.share) { await navigator.share({ title: `ضريبة ${Y}`, text }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
   saveBlob(blob, name);
