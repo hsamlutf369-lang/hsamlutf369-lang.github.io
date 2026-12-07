@@ -173,7 +173,11 @@
   // ── router
   const tabs = ['home', 'jobs', 'safety', 'more'];
   let jobsSeg = 'jobs', jobsCat = '', jobsSeen = false;
-  function go(hash, replace = false) { if (replace) history.replaceState(null, '', hash); else history.pushState(null, '', hash); render(); }
+  // 0.6.5: every history entry knows how deep it is, so "back" goes up one level instead of
+  // walking through every tab that was opened before
+  const depth = () => (history.state && history.state.d) || 0;
+  function go(hash, replace = false) { const d = depth(); if (replace) history.replaceState({ d }, '', hash); else history.pushState({ d: d + 1 }, '', hash); render(); }
+  if (!history.state) history.replaceState({ d: 0 }, '', location.href);
   function render() {
     const h = location.hash.slice(1) || 'home';
     const [r, a, b] = h.split('/');
@@ -198,7 +202,14 @@
     v.focus({ preventScroll: true });
   }
   window.addEventListener('popstate', () => { if (sheetClose) { closeSheet(null); } render(); });
-  $$('#tabbar button').forEach(b => b.onclick = () => go('#' + b.dataset.tab));
+  /* Tabs sit side by side, not on top of each other: moving between tabs replaces the entry, so
+     the history is at most home → a tab → the pages opened from it. Back then goes up one level. */
+  $$('#tabbar button').forEach(b => b.onclick = () => {
+    const tab = b.dataset.tab, cur = (location.hash.slice(1) || 'home').split('/')[0];
+    if (tab === cur && !location.hash.includes('/')) return;
+    if (tab === 'home') { if (tabs.includes(cur) && cur !== 'home' && depth() > 0) history.back(); else go('#home', true); return; }
+    go('#' + tab, tabs.includes(cur) && cur !== 'home');
+  });
   // 0.6.4: the phone's back button goes back inside the app (like the on-screen back arrow);
   // on the home screen a second press within 2 seconds closes the app
   (function backButton() {
@@ -211,7 +222,7 @@
       const r = (location.hash.slice(1) || 'home').split('/')[0];
       const arrow = $('#view .top .ibtn.flip');
       if (arrow) { arrow.click(); return; }
-      if (r !== 'home') { go('#home'); return; }
+      if (r !== 'home') { if (depth() > 0) history.back(); else go('#home', true); return; }
       if (Date.now() - lastBack < 2000) { A.exitApp(); return; }
       lastBack = Date.now(); toast(t('backAgain'));
     });
